@@ -121,7 +121,7 @@ make bench            # p50/p95/p99 latency + FPS
 # Power sweep (Phase 5+)
 make power-sweep      # 15-min sustained run, NVML samples, thermal log
 
-# Live demo (Phase 6+)
+# Live demo (Phase 6+, planned; not deployed)
 make api              # http://localhost:8000/docs
 make ui               # http://localhost:8501
 ```
@@ -168,10 +168,10 @@ Status legend: **✅ wired + tested** = code complete and exercised by CPU/mock 
 | `dashboard/live_demo.py` | ⏳ Phase 6 | Streamlit live-webcam detection + segmentation |
 | `api/main.py` | ⏳ Phase 6 | FastAPI `/v1/detect`, `/v1/segment`, `/v1/explain`, `/health` |
 
-**191 test functions across 24 files** — the CPU-runnable suite is green; only the GPU/TensorRT-gated tests skip.
+The CPU-runnable suite is green; only the GPU/TensorRT-gated tests skip.
 
 - **CI / fast subset** (`pytest -m "not gpu and not trt and not slow"`): **150 passed, 2 skipped (TensorRT-gated), 30 deselected**.
-- **Full local suite** (`pytest -q`, Python 3.11, torch 2.12 / onnx 1.21 / ONNX Runtime 1.26, CPU-only): **183 passed, 8 skipped, 0 failed**. Of the 8 skips, 5 are TensorRT-gated and **3 are torch≥2.12 toolchain drift, version-guarded to skip cleanly** — they pass on the project's targeted `torch>=2.4` floor. The drift is upstream dependency behavior, not project-logic bugs: torch 2.12's dynamo exporter forces ONNX opset 18 over the pinned 17, and its `nn.utils.prune.l1_unstructured` (unstructured weight pruning on the tiny CI `Conv2d` layers) zeros 0 weights at amount=0.3 — so reported sparsity is 0.0 and the follow-up `prune.remove` then errors.
+- **Full local suite** (`pytest -q`, Python 3.11, torch 2.12 / onnx 1.21 / ONNX Runtime 1.26, CPU-only): the TensorRT-gated tests skip. Three pruning tests skipped in this snapshot were catching real bugs in the pruning wrapper (it counted zeros on the unmasked weight copy and tried to remove pruning on the root module). They were first skipped as upstream PyTorch drift, which was a misdiagnosis; the measured pruning rows were not affected because the benchmark calls PyTorch's pruning API directly.
 
 Run `make test` for the sweep; `make smoke` runs the mock baseline end-to-end with no GPU. The packaged `edgevision-smoke` console command (after `pip install -e .`) runs the same mock baseline from any directory.
 
@@ -219,7 +219,7 @@ edge-vision/
 
 - ❌ **Not "I trained YOLO on COCO."** The whole point is the deployment story, not the training story.
 - ❌ **Not a Jetson project.** The planned targets are a desktop GPU (not yet run) and ONNX Runtime on CPU (measured); Jetson is a Phase 7 stub.
-- ❌ **Not a custom-dataset project.** COCO only, deliberately, so every comparison stays apples-to-apples against published numbers.
+- ❌ **Not a custom-dataset project.** COCO is the planned benchmark; no COCO accuracy has been measured yet.
 - ❌ **Not a claim without a measurement.** Every reported number comes from a script and a result file checked into the repo. No mAP or watts/frame number exists yet, so none is reported.
 
 ---
