@@ -2,63 +2,51 @@
 
 # edge-vision
 
-### Real-time detection + segmentation, squeezed for the edge — RT-DETR + MobileSAM + TensorRT/INT8, on a quality × latency × watts Pareto frontier.
+### A harness for exporting, quantizing, pruning and timing a vision model on CPU, with bootstrap intervals. The GPU lane is written but has not run.
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Status: Phases 0–5 wired](https://img.shields.io/badge/status-phases%200%E2%80%935%20wired-16a34a)](BUILD_PLAN.md)
 [![CI](https://github.com/sandroama/edge-vision/actions/workflows/ci.yml/badge.svg)](https://github.com/sandroama/edge-vision/actions/workflows/ci.yml)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://docs.astral.sh/ruff/)
-[![Demo: HF Space (CPU)](https://img.shields.io/badge/demo-HF%20Space%20(CPU)-ff9d00)](hf_space/app.py)
 
 [**Quickstart**](#quickstart) · [**Usage**](docs/USAGE.md) · [**Development**](docs/DEVELOPMENT.md) · [**API**](docs/API.md) · [**Build plan**](BUILD_PLAN.md) · [**Research questions**](docs/research_questions.md) · [**Evaluation report**](docs/EVALUATION_REPORT.md) · [**Next steps**](NEXT_STEPS.md)
 
 </div>
 
-> **Headline results**
->
-> | What | Status |
-> |---|---|
-> | Pipeline depth — Phases 0–5 (baseline → ONNX/TRT → INT8 → distill/prune → power+thermal) | **Wired, CPU/mock smoke green** |
-> | Test coverage — **191 test functions** across 24 files (most-tested project in the portfolio) | Full `pytest -q`: **183 pass / 8 skip / 0 fail** on CPU (bleeding-edge wheels; 3 of the skips are torch≥2.12 drift, version-guarded — see Testing note below) |
-> | **CPU INT8 lane — MEASURED** — ONNX Runtime `quantize_dynamic`: **72.5% smaller** model, CPU p50 1.27 ms (FP32) → 3.87 ms (INT8) | ✅ **real numbers, no GPU** ([phase3_cpu_int8.md](docs/results/phase3_cpu_int8.md)) |
-> | **CPU pruning lane — MEASURED** — L1-mask sweep {20/40/60/80%}: raw ONNX size **flat**, **no latency change** (honest null result); **structured channel removal** (the fix): **−78.8% size and 0.545× latency at 80%**, fidelity cost measured; structured 40%+INT8 compounds to **−82.4% size** | ✅ **real numbers, no GPU** ([phase4_cpu_pruning.md](docs/results/phase4_cpu_pruning.md)) |
-> | GPU lane — TensorRT FP16/INT8 latency + NVML watts/frame Pareto across 7 configs | 🟡 **GPU-pending** ([NEXT_STEPS.md](NEXT_STEPS.md)) |
-> | Real deployment targets — RTX 5080 (Blackwell) **and** ONNX-Runtime CPU fallback | Both paths runnable |
->
-> **Two lanes, reported separately.** The **CPU lane is measured** today on a laptop:
-> ONNX dynamic INT8 gives a real, reproducible **72.5% file-size reduction** with full
-> CPU p50/p95/p99 latency + bootstrap 95% CIs ([phase3_cpu_int8.md](docs/results/phase3_cpu_int8.md)).
-> The **GPU lane** — TensorRT FP16/INT8 latency and NVML watts/frame, the headline
-> Pareto plot — stays **pending an RTX-class GPU run** ([NEXT_STEPS.md](NEXT_STEPS.md));
-> none of those numbers are claimed here.
->
-> *Honest latency note: on the small CI-stand-in graph used for the no-GPU run, dynamic
-> INT8 is actually ~3× **slower** on CPU (per-op quant/dequant overhead dominates a
-> memory-light graph) — reported exactly as measured. The size reduction is the robust
-> CPU-lane win; INT8 **latency** gains are a GPU/TensorRT story.*
->
-> *Honest pruning note: the pruning axis is measured the same way
-> ([phase4_cpu_pruning.md](docs/results/phase4_cpu_pruning.md)) and the primary
-> finding is also negative — L1 **mask** pruning at 20–80% sparsity leaves raw ONNX
-> size and dense CPU latency unchanged (zeros are stored and computed dense). The
-> real signals: gzip-9 compressed size falls monotonically (3027 → 934 KiB at 80%),
-> output fidelity vs the unpruned model degrades (cosine 0.9987 → 0.9223 on logits —
-> a fidelity proxy on a random-init model, NOT task accuracy), and stacking
-> pruning+INT8 keeps INT8's −72.5% size cut. **The channel-removal lever is now
-> built and measured** (`edgevision.pruning.channel_prune_conv_chain`): truly
-> removing channels cuts raw ONNX size monotonically (−78.8% at 80%) and dense
-> CPU latency to 0.545× — at a measured fidelity cost (cosine 0.9014 at 80%,
-> no retraining performed), and structured 40%+INT8 compounds to −82.4% size.*
+## Summary
+
+edge-vision exports a vision model to ONNX, applies dynamic INT8 quantization and two kinds of pruning, and times each
+variant on ONNX Runtime's CPU provider (one thread, 200 timed passes per model) with p50/p95/p99 latency and
+percentile-bootstrap intervals computed from raw samples that are checked into the result files. Every number so far
+comes from a small, randomly initialized stand-in model with RT-DETR's input and output shapes (640×640 image in,
+300 queries × 80 classes out, 836,688 parameters). It is not RT-DETR, it has no trained weights, and no accuracy
+number exists. The GPU lane (TensorRT FP32/FP16/INT8 engines, NVML power sampling, an mAP × latency × watts
+frontier) is written and tested against mocks only; it has never run on a GPU, and the committed frontier file is
+empty. MobileSAM is not implemented.
+
+## Measured results (CPU, stand-in model)
+
+Measured on one Apple-silicon Mac (macOS arm64, onnxruntime 1.26.0, one thread). Sizes and ratios are the portable
+part; absolute milliseconds are specific to that machine.
+
+| Experiment | Result | Source |
+|---|---|---|
+| Dynamic INT8 (`quantize_dynamic`) | ONNX file 3,349,556 → 919,912 bytes (**72.5% smaller**), but about **3× slower**: p50 1.27 ms → 3.87 ms (a second run in the pruning study measured 3.03× slower). On a graph this small, per-op quantize/dequantize overhead dominates. | [phase3_cpu_int8.md](docs/results/phase3_cpu_int8.md) |
+| L1 mask pruning, 20–80% sparsity | No useful change: raw ONNX size stayed at 3,270.47 KiB and latency ratios stayed between 0.974 and 1.014 with no trend, because the zeros are still stored and multiplied densely. Only the gzip-compressed size fell (3,027 → 934 KiB at 80%). | [phase4_cpu_pruning.md](docs/results/phase4_cpu_pruning.md) |
+| Structured channel removal, 20–80% | At 80%: raw ONNX size **−78.8%** (692 KiB), parameters 836,688 → 176,652, latency **0.545×** baseline (bootstrap interval 0.535–0.554). Cost without retraining: logit cosine similarity to the unpruned model of 0.988 / 0.941 / 0.921 / 0.901 at 20 / 40 / 60 / 80%. This is a fidelity proxy on an untrained model, not accuracy. | [phase4_cpu_pruning.md](docs/results/phase4_cpu_pruning.md) |
+| Stacked with INT8 | Structured 40% + INT8: **82.4% smaller**. Mask 40% + INT8 stayed at the INT8-only size. | [phase4_cpu_pruning.md](docs/results/phase4_cpu_pruning.md) |
+| GPU lane (TensorRT latency, NVML watts, Pareto frontier) | **Not run.** Code is tested against mocks only. `phase5_pareto.json` has zero rows; the loader refuses unmeasured or mock rows. | [NEXT_STEPS.md](NEXT_STEPS.md) |
+
+What is still missing: a trained RT-DETR export, COCO mAP for FP32 and INT8 on fixed image IDs, and a TensorRT + NVML
+run on a GPU. The harness refuses to build a frontier until those rows exist.
 
 ---
 
-## The pitch
+## The question it is built to answer
 
-> *"I took RT-DETR and made it real-time on actual hardware. INT8, distillation, ONNX → TensorRT, watts per frame, thermal throttling — all on the same harness, on RTX 5080 with a CPU fallback. Here's the Pareto frontier."*
-
-Most CV portfolios stop at *"I trained a detector and got X mAP."* This one is built to answer the question recruiters at NVIDIA, Apple AIML, Skydio, Figure AI, and on-device AI startups screen for: **at a fixed latency or power budget, which (model, precision, compile-target) configuration Pareto-dominates?** The full deployment engineering pipeline — quantization, distillation, compilation, and power/thermal profiling — is wired end-to-end and exercised by 191 tests on CPU. The **CPU INT8 lane is measured today** (real ONNX-Runtime size + latency, [phase3_cpu_int8.md](docs/results/phase3_cpu_int8.md)); the headline **GPU** numbers (TensorRT + NVML watts) are one rented-GPU run away ([NEXT_STEPS.md](NEXT_STEPS.md)).
-
+At a fixed latency or power budget, which (model, precision, compile target) configuration gives the best quality?
+The CPU lane answers the size and latency part on a stand-in model today. Quality (mAP) and power (watts per frame)
+need a trained model and a GPU run, which have not happened ([NEXT_STEPS.md](NEXT_STEPS.md)).
 ---
 
 ## The 5 Research Questions
@@ -67,7 +55,7 @@ Most CV portfolios stop at *"I trained a detector and got X mAP."* This one is b
 - **RQ-E2.** Distillation gain at fixed latency: at a fixed p95 budget, can a distilled R18 student beat a quantized R50 teacher on mAP?
 - **RQ-E3.** Compile-pipeline speed-up: PyTorch eager → ONNX → TensorRT INT8 — per-stage latency, FPS, memory; ONNX-CPU as the no-GPU baseline.
 - **RQ-E4.** Power-latency frontier: watts/frame (NVML), p95 latency, thermal throttling under sustained 15-min load. **The headline plot.**
-- **RQ-E5.** Promptable seg head bolt-on: adding MobileSAM after detection — what does it cost, and does the joint pipeline still hit ≥30 FPS on RTX 5080?
+- **RQ-E5.** Promptable seg head bolt-on: adding MobileSAM after detection — what does it cost, and does the joint pipeline still hit ≥30 FPS on a desktop GPU? (Planned; MobileSAM is not implemented.)
 
 Full RQ definitions: [docs/research_questions.md](docs/research_questions.md). Phase plan: [BUILD_PLAN.md](BUILD_PLAN.md).
 
@@ -96,17 +84,19 @@ flowchart LR
     class Profile,Pareto profile
 ```
 
+This is the planned design. Only the ONNX export, INT8 and pruning steps on CPU have produced results; the RT-DETR weights, MobileSAM, NVML profiling and the Pareto plot have not run.
+
 ---
 
 ## Hardware targets
 
 | Target | Status | Role |
 |---|---|---|
-| RTX 5080 (Blackwell, 16 GB) + Ryzen 9 9950X + 64 GB RAM | ✅ owned | Training + TensorRT FP16/INT8 + sustained NVML power runs |
-| CPU-only via ONNX Runtime | ✅ supported | "No-GPU" demo path — runs on any laptop, used for HF Space |
+| NVIDIA GPU (TensorRT + NVML) | ⏳ designed, not run | TensorRT FP16/INT8 engines + sustained NVML power runs; code is tested against mocks only |
+| CPU-only via ONNX Runtime | ✅ measured | The only lane with results so far (one Apple-silicon Mac, one thread) |
 | Jetson Orin Nano | 🟡 stub | Phase-7 placeholder; ONNX-first pipeline makes deploying a config change |
 
-The plan deliberately produces **two real deployment targets** (RTX-Blackwell and CPU) instead of one. The "edge" framing is *real-time on-prem GPU + CPU fallback*, not embedded battery devices.
+The plan has two lanes, a GPU lane and a CPU lane, reported separately. Only the CPU lane has run. Nothing is deployed.
 
 ---
 
@@ -228,9 +218,9 @@ edge-vision/
 ## What this project is NOT
 
 - ❌ **Not "I trained YOLO on COCO."** The whole point is the deployment story, not the training story.
-- ❌ **Not a Jetson-only project.** RTX 5080 + ONNX-CPU are the primary targets; Jetson is Phase 7 stub.
+- ❌ **Not a Jetson project.** The planned targets are a desktop GPU (not yet run) and ONNX Runtime on CPU (measured); Jetson is a Phase 7 stub.
 - ❌ **Not a custom-dataset project.** COCO only, deliberately, so every comparison stays apples-to-apples against published numbers.
-- ❌ **Not optimization theatre.** Every claim is backed by a measured number — mAP, p95 latency, watts/frame — with the script that produced it checked into the repo.
+- ❌ **Not a claim without a measurement.** Every reported number comes from a script and a result file checked into the repo. No mAP or watts/frame number exists yet, so none is reported.
 
 ---
 
