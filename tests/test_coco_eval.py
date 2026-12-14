@@ -40,9 +40,7 @@ def test_iou_half_overlap():
 def test_evaluate_simple_perfect_recall():
     ds = CocoDataset.synthetic(n_images=3, boxes_per_image=2)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=1.0, false_positive_rate=0.0
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=1.0, false_positive_rate=0.0)
     preds = [detector.predict(img) for img in ds.images]
     metrics = evaluate_simple(preds, ds, iou_threshold=0.5)
 
@@ -57,9 +55,7 @@ def test_evaluate_simple_perfect_recall():
 def test_evaluate_simple_with_drops_drops_recall():
     ds = CocoDataset.synthetic(n_images=4, boxes_per_image=3, seed=0)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=0.5, false_positive_rate=0.0, seed=42
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=0.5, false_positive_rate=0.0, seed=42)
     preds = [detector.predict(img) for img in ds.images]
     metrics = evaluate_simple(preds, ds, iou_threshold=0.5)
     assert metrics.recall is not None and metrics.recall < 1.0
@@ -70,9 +66,7 @@ def test_evaluate_simple_with_drops_drops_recall():
 def test_evaluate_simple_with_fps_drops_precision():
     ds = CocoDataset.synthetic(n_images=4, boxes_per_image=2, seed=0)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=1.0, false_positive_rate=1.0, seed=0
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=1.0, false_positive_rate=1.0, seed=0)
     preds = [detector.predict(img) for img in ds.images]
     metrics = evaluate_simple(preds, ds, iou_threshold=0.5)
     assert metrics.precision is not None and metrics.precision < 1.0
@@ -81,9 +75,7 @@ def test_evaluate_simple_with_fps_drops_precision():
 def test_evaluate_simple_per_class_breakdown():
     ds = CocoDataset.synthetic(n_images=4, n_classes=3, boxes_per_image=2)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=1.0, false_positive_rate=0.0
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=1.0, false_positive_rate=0.0)
     preds = [detector.predict(img) for img in ds.images]
     metrics = evaluate_simple(preds, ds)
     # Every class should have an F1 of 1.0 with perfect recall + zero FPs.
@@ -93,9 +85,7 @@ def test_evaluate_simple_per_class_breakdown():
 def test_evaluate_auto_picks_a_backend_and_returns_metrics_shape():
     ds = CocoDataset.synthetic(n_images=2, boxes_per_image=2)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=1.0, false_positive_rate=0.0
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=1.0, false_positive_rate=0.0)
     preds = [detector.predict(img) for img in ds.images]
     metrics = evaluate(preds, ds, backend="auto")
     assert isinstance(metrics, CocoMetrics)

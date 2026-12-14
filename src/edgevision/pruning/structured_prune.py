@@ -31,8 +31,8 @@ from typing import Any
 class PruneConfig:
     """Pruning knobs."""
 
-    amount: float = 0.20         # fraction of weights to mask (0 = none, 1 = all)
-    method: str = "l1"           # "l1" (L1 magnitude) or "random"
+    amount: float = 0.20  # fraction of weights to mask (0 = none, 1 = all)
+    method: str = "l1"  # "l1" (L1 magnitude) or "random"
     target_module_types: tuple[str, ...] = ("Conv2d",)  # class names to target
 
     def __post_init__(self) -> None:
@@ -49,7 +49,7 @@ class PruneResult:
     n_parameters_before: int
     n_parameters_after: int
     n_zero_parameters: int
-    sparsity: float           # fraction of zero weights (including pruned channels)
+    sparsity: float  # fraction of zero weights (including pruned channels)
     modules_pruned: int
     amount_requested: float
 
@@ -182,7 +182,9 @@ class ChannelPruneResult:
         }
 
 
-def channel_prune_conv_chain(model: Any, amount: float, min_channels: int = 1) -> tuple[Any, ChannelPruneResult]:
+def channel_prune_conv_chain(
+    model: Any, amount: float, min_channels: int = 1
+) -> tuple[Any, ChannelPruneResult]:
     """True structured pruning: REMOVE the lowest-L1 output channels.
 
     Unlike ``apply_pruning`` (element-wise masks; measured null effect on dense
@@ -238,6 +240,7 @@ def channel_prune_conv_chain(model: Any, amount: float, min_channels: int = 1) -
         setattr(obj, leaf, new)
 
     channels_kept: dict[str, int] = {}
+    keep_prev_orig = 0  # overwritten after the first convolution, before any use
     keep_prev: torch.Tensor | None = None  # input-channel indices kept so far
     with torch.no_grad():
         for name, conv in convs:

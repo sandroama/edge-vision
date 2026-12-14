@@ -45,9 +45,7 @@ def _bench_onnxrt_cpu(onnx_path: Path, *, n_runs: int, n_warmup: int) -> Latency
     )
 
 
-def _bench_torch(
-    model, *, device: str, n_runs: int, n_warmup: int
-) -> LatencyResult:
+def _bench_torch(model, *, device: str, n_runs: int, n_warmup: int) -> LatencyResult:
     import torch
 
     from edgevision.inference import (
@@ -60,9 +58,7 @@ def _bench_torch(
     fn = lambda: model(dummy)  # noqa: E731
 
     if device == "cuda":
-        return measure_latency_cuda(
-            fn, n_runs=n_runs, n_warmup=n_warmup, device="cuda:0"
-        )
+        return measure_latency_cuda(fn, n_runs=n_runs, n_warmup=n_warmup, device="cuda:0")
     return measure_latency_cpu(fn, n_runs=n_runs, n_warmup=n_warmup, device=device)
 
 
@@ -193,18 +189,16 @@ def main(argv: list[str] | None = None) -> int:
                     model, device=device, n_runs=args.n_runs, n_warmup=args.n_warmup
                 )
             elif backend == "onnxrt-cpu":
-                result = _bench_onnxrt_cpu(
-                    onnx_path, n_runs=args.n_runs, n_warmup=args.n_warmup
-                )
+                result = _bench_onnxrt_cpu(onnx_path, n_runs=args.n_runs, n_warmup=args.n_warmup)
             elif backend.startswith("trt-"):
                 precision = backend.split("-", 1)[1]
                 engine_path = checkpoints_dir / f"tiny_detector_{precision}.engine"
                 if not engine_path.exists():
-                    print(f"  -> engine missing: {engine_path}; run scripts/run_compile_smoke.py --stage trt first")
+                    print(
+                        f"  -> engine missing: {engine_path}; run scripts/run_compile_smoke.py --stage trt first"
+                    )
                     continue
-                result = _bench_trt(
-                    engine_path, n_runs=args.n_runs, n_warmup=args.n_warmup
-                )
+                result = _bench_trt(engine_path, n_runs=args.n_runs, n_warmup=args.n_warmup)
             else:
                 print(f"  -> unknown backend: {backend}")
                 continue

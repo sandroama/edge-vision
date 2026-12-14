@@ -37,9 +37,7 @@ def test_mock_with_perfect_recall_returns_all_gt():
 def test_mock_recall_drops_some():
     ds = CocoDataset.synthetic(n_images=4, n_classes=2, boxes_per_image=3)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=0.5, false_positive_rate=0.0, seed=42
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=0.5, false_positive_rate=0.0, seed=42)
     total_dets = sum(len(detector.predict(img)) for img in ds.images)
     assert total_dets < len(ds.annotations)
     # Half-ish (but rng-dependent) — just verify it's strictly less than full
@@ -50,9 +48,7 @@ def test_mock_recall_drops_some():
 def test_mock_false_positives_can_inflate_count():
     ds = CocoDataset.synthetic(n_images=4, n_classes=2, boxes_per_image=2)
     gt = gt_for_images(ds, ds.images)
-    detector = MockRTDetrDetector(
-        gt_by_image_id=gt, recall=1.0, false_positive_rate=1.0, seed=0
-    )
+    detector = MockRTDetrDetector(gt_by_image_id=gt, recall=1.0, false_positive_rate=1.0, seed=0)
     total_dets = sum(len(detector.predict(img)) for img in ds.images)
     # With FP rate of 1.0, every TP is followed by a noise detection => 2x.
     assert total_dets == 2 * len(ds.annotations)

@@ -29,16 +29,12 @@ def _import_trt_and_cuda():
     try:
         import tensorrt as trt
     except ImportError as e:  # pragma: no cover
-        raise ImportError(
-            "TensorRT not installed. Install with `pip install -e '.[trt]'`."
-        ) from e
+        raise ImportError("TensorRT not installed. Install with `pip install -e '.[trt]'`.") from e
     try:
         import pycuda.autoinit  # noqa: F401  (initialises CUDA context)
         import pycuda.driver as cuda
     except ImportError as e:  # pragma: no cover
-        raise ImportError(
-            "pycuda not installed. Install with `pip install -e '.[trt]'`."
-        ) from e
+        raise ImportError("pycuda not installed. Install with `pip install -e '.[trt]'`.") from e
     return trt, cuda
 
 

@@ -49,7 +49,7 @@ class DistillationConfig:
 
     # KD loss
     temperature: float = 4.0
-    alpha: float = 0.7      # logit-KD weight
+    alpha: float = 0.7  # logit-KD weight
 
     seed: int = 42
 
@@ -68,7 +68,11 @@ class EpochLoss:
     kd_logit: float
 
     def as_dict(self) -> dict:
-        return {"epoch": self.epoch, "total": round(self.total, 6), "kd_logit": round(self.kd_logit, 6)}
+        return {
+            "epoch": self.epoch,
+            "total": round(self.total, 6),
+            "kd_logit": round(self.kd_logit, 6),
+        }
 
 
 @dataclass
@@ -279,7 +283,5 @@ def run_rtdetr_distillation(
         wall_seconds=elapsed,
         converged=converged,
     )
-    (cfg.output_dir / "distill_summary.json").write_text(
-        json.dumps(result.as_dict(), indent=2)
-    )
+    (cfg.output_dir / "distill_summary.json").write_text(json.dumps(result.as_dict(), indent=2))
     return result

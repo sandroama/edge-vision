@@ -157,9 +157,7 @@ def compare_metrics(
 
     # Build per-class deltas from the union of class names. Missing classes
     # default to 0.0 — that's "no signal", not "no drop".
-    all_labels = sorted(
-        set(reference.mAP_per_class.keys()) | set(candidate.mAP_per_class.keys())
-    )
+    all_labels = sorted(set(reference.mAP_per_class.keys()) | set(candidate.mAP_per_class.keys()))
     per_class = [
         PerClassDelta(
             label=label,
@@ -236,9 +234,7 @@ def summary_table(delta: QuantizationDelta, *, top_n: int = 5) -> str:
 def _format_class_rows(items: Iterable[PerClassDelta]) -> list[str]:
     rows: list[str] = []
     for d in items:
-        retained = (
-            f"{d.retained_pct:5.1f}%" if d.retained_pct == d.retained_pct else "  n/a"
-        )
+        retained = f"{d.retained_pct:5.1f}%" if d.retained_pct == d.retained_pct else "  n/a"
         rows.append(
             f"    - {d.label:<24}  "
             f"ref={d.reference:.3f}  cand={d.candidate:.3f}  "

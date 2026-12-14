@@ -33,8 +33,8 @@ class KDLossConfig:
     """Hyperparameters for the combined KD loss."""
 
     temperature: float = 4.0
-    alpha: float = 0.7     # weight on logit KD term (1 - alpha = weight on CE)
-    beta: float = 0.1      # weight on feature KD term (added to alpha sum)
+    alpha: float = 0.7  # weight on logit KD term (1 - alpha = weight on CE)
+    beta: float = 0.1  # weight on feature KD term (added to alpha sum)
 
     # Sanity-check invariant: alpha in (0, 1], beta >= 0.
     def __post_init__(self) -> None:
@@ -160,7 +160,4 @@ class CombinedDetectionKDLoss:
 
     def describe(self) -> str:
         c = self.cfg
-        return (
-            f"CombinedDetectionKDLoss("
-            f"T={c.temperature}, α={c.alpha}, β={c.beta})"
-        )
+        return f"CombinedDetectionKDLoss(T={c.temperature}, α={c.alpha}, β={c.beta})"

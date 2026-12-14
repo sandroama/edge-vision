@@ -163,9 +163,7 @@ class RTDetrDetector:
         self.device = device
 
         self.processor = RTDetrImageProcessor.from_pretrained(model_name)
-        self.model = (
-            RTDetrForObjectDetection.from_pretrained(model_name).to(device).eval()
-        )
+        self.model = RTDetrForObjectDetection.from_pretrained(model_name).to(device).eval()
         self._id2label: dict[int, str] = self.model.config.id2label
 
     def predict(self, image: Image) -> ImageDetections:

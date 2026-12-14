@@ -56,7 +56,9 @@ def _stage_onnxrt(onnx_path: Path, n_iter: int) -> None:
 
     # Use a fixed-shape input even though the export uses dynamic batch; ORT
     # binds the actual shape at runtime.
-    fixed_shape = tuple(d if isinstance(d, int) and d > 0 else 1 for d in description["input_shape"])
+    fixed_shape = tuple(
+        d if isinstance(d, int) and d > 0 else 1 for d in description["input_shape"]
+    )
     if len(fixed_shape) == 4:
         # Fall back to a (1,3,640,640) sentinel shape if any dim was None.
         fixed_shape = (1, 3, 640, 640)

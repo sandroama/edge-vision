@@ -70,6 +70,7 @@ if str(REPO_ROOT) not in sys.path:  # allow `python scripts/bench_cpu_pruning.py
 
 # Reuse the phase-3 CPU-lane measurement helpers verbatim (same protocol).
 from scripts.bench_cpu_int8 import _ci_block, _speedup_ci, _summary, _time_fn  # noqa: E402
+
 DEFAULT_OUT_DIR = REPO_ROOT / "docs" / "results"
 
 SPARSITY_LEVELS = (0.2, 0.4, 0.6, 0.8)
@@ -77,6 +78,7 @@ COMBINED_AMOUNT = 0.4  # pruning level used for the pruned+INT8 stacking row
 
 
 # --------------------------------------------------------------------------- pruning
+
 
 def prune_l1_baked(model, amount: float) -> int:
     """L1-magnitude prune ``amount`` of each Conv2d/Linear weight, mask baked in.
@@ -115,6 +117,7 @@ def sparsity_stats(model) -> dict:
 
 # --------------------------------------------------------------------------- export / fidelity
 
+
 def export_legacy(model, dummy, path: Path) -> None:
     """Legacy TorchScript ONNX export (dynamo=False, opset 17).
 
@@ -127,7 +130,9 @@ def export_legacy(model, dummy, path: Path) -> None:
     model.eval()
     with torch.no_grad():
         torch.onnx.export(
-            model, dummy, str(path),
+            model,
+            dummy,
+            str(path),
             opset_version=17,
             input_names=["images"],
             output_names=["logits", "pred_boxes"],
@@ -181,10 +186,11 @@ def fidelity_vs_baseline(
 
 # --------------------------------------------------------------------------- main
 
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
         description="Pruning axis of the Pareto on CPU: L1-mask sparsity sweep + "
-                    "INT8 stacking, same protocol as bench_cpu_int8.py. No GPU.",
+        "INT8 stacking, same protocol as bench_cpu_int8.py. No GPU.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     ap.add_argument("--n-runs", type=int, default=200, help="timed passes per model (>=100)")
@@ -222,36 +228,51 @@ def main(argv: list[str] | None = None) -> int:
     def quantize_int8(src: Path, dst: Path) -> None:
         pre = src.with_suffix(".pre.onnx")
         quant_pre_process(str(src), str(pre), skip_symbolic_shape=True)
-        quantize_dynamic(model_input=str(pre), model_output=str(dst),
-                         weight_type=QuantType.QInt8)
+        quantize_dynamic(model_input=str(pre), model_output=str(dst), weight_type=QuantType.QInt8)
         pre.unlink(missing_ok=True)
 
     # Base model — same config as the phase-3 CPU INT8 lane.
-    print(f"[cpu-prune] building tiny detector "
-          f"(num_classes={args.num_classes}, num_queries={args.num_queries})")
+    print(
+        f"[cpu-prune] building tiny detector "
+        f"(num_classes={args.num_classes}, num_queries={args.num_queries})"
+    )
     base_model = make_tiny_model(num_classes=args.num_classes, num_queries=args.num_queries)
     dummy = make_tiny_input(batch=1, height=args.height, width=args.width)
 
     # Fixed inputs: one for latency (identical to phase-3 protocol), K for fidelity.
-    x_lat = np.random.default_rng(args.seed).standard_normal(
-        (1, 3, args.height, args.width)).astype(np.float32)
+    x_lat = (
+        np.random.default_rng(args.seed)
+        .standard_normal((1, 3, args.height, args.width))
+        .astype(np.float32)
+    )
     fid_rng = np.random.default_rng(args.seed + 1)
-    x_fid = [fid_rng.standard_normal((1, 3, args.height, args.width)).astype(np.float32)
-             for _ in range(args.n_fidelity_inputs)]
+    x_fid = [
+        fid_rng.standard_normal((1, 3, args.height, args.width)).astype(np.float32)
+        for _ in range(args.n_fidelity_inputs)
+    ]
 
     # ------------------------------------------------------------- build all rows
     rows: list[dict] = []
 
     def add_row(name: str, onnx_path: Path, *, model_stats: dict, extra: dict) -> dict:
-        row = {"config": name, **extra, "params": model_stats, "size": file_sizes(onnx_path),
-               "_path": onnx_path}
+        row = {
+            "config": name,
+            **extra,
+            "params": model_stats,
+            "size": file_sizes(onnx_path),
+            "_path": onnx_path,
+        }
         rows.append(row)
         return row
 
     base_path = args.work_dir / "tiny_fp32_base.onnx"
     export_legacy(base_model, dummy, base_path)
-    add_row("fp32 baseline", base_path, model_stats=sparsity_stats(base_model),
-            extra={"prune_amount": 0.0, "quantized": False})
+    add_row(
+        "fp32 baseline",
+        base_path,
+        model_stats=sparsity_stats(base_model),
+        extra={"prune_amount": 0.0, "quantized": False},
+    )
 
     pruned_models: dict[float, object] = {}
     for amount in SPARSITY_LEVELS:
@@ -261,10 +282,16 @@ def main(argv: list[str] | None = None) -> int:
         p = args.work_dir / f"tiny_pruned_{int(amount * 100)}.onnx"
         export_legacy(m, dummy, p)
         st = sparsity_stats(m)
-        print(f"[cpu-prune] amount={amount}: {n_mod} modules pruned, "
-              f"global sparsity={st['global_sparsity']}")
-        add_row(f"pruned {amount:.0%} (L1 mask, baked)", p, model_stats=st,
-                extra={"prune_amount": amount, "quantized": False, "modules_pruned": n_mod})
+        print(
+            f"[cpu-prune] amount={amount}: {n_mod} modules pruned, "
+            f"global sparsity={st['global_sparsity']}"
+        )
+        add_row(
+            f"pruned {amount:.0%} (L1 mask, baked)",
+            p,
+            model_stats=st,
+            extra={"prune_amount": amount, "quantized": False, "modules_pruned": n_mod},
+        )
 
     # Structured channel-removal rows — the lever the mask rows prove is
     # missing. Channels are REMOVED, so params/size/FLOPs genuinely shrink.
@@ -274,37 +301,57 @@ def main(argv: list[str] | None = None) -> int:
         structured_models[amount] = m
         p = args.work_dir / f"tiny_structured_{int(amount * 100)}.onnx"
         export_legacy(m, dummy, p)
-        print(f"[cpu-prune] structured amount={amount}: params "
-              f"{sres.n_parameters_before:,} -> {sres.n_parameters_after:,} "
-              f"(-{sres.param_reduction_pct:.1f}%), channels kept={sres.channels_kept}")
-        add_row(f"structured {amount:.0%} (channels removed)", p,
-                model_stats=sparsity_stats(m),
-                extra={"prune_amount": amount, "quantized": False, "structured": True,
-                       "channel_prune": sres.as_dict()})
+        print(
+            f"[cpu-prune] structured amount={amount}: params "
+            f"{sres.n_parameters_before:,} -> {sres.n_parameters_after:,} "
+            f"(-{sres.param_reduction_pct:.1f}%), channels kept={sres.channels_kept}"
+        )
+        add_row(
+            f"structured {amount:.0%} (channels removed)",
+            p,
+            model_stats=sparsity_stats(m),
+            extra={
+                "prune_amount": amount,
+                "quantized": False,
+                "structured": True,
+                "channel_prune": sres.as_dict(),
+            },
+        )
 
     int8_path = args.work_dir / "tiny_int8.onnx"
     quantize_int8(base_path, int8_path)
-    add_row("INT8 dynamic (unpruned)", int8_path, model_stats=sparsity_stats(base_model),
-            extra={"prune_amount": 0.0, "quantized": True})
+    add_row(
+        "INT8 dynamic (unpruned)",
+        int8_path,
+        model_stats=sparsity_stats(base_model),
+        extra={"prune_amount": 0.0, "quantized": True},
+    )
 
     comb_src = args.work_dir / f"tiny_pruned_{int(COMBINED_AMOUNT * 100)}.onnx"
     comb_path = args.work_dir / "tiny_pruned_40_int8.onnx"
     quantize_int8(comb_src, comb_path)
-    add_row(f"pruned {COMBINED_AMOUNT:.0%} + INT8 dynamic", comb_path,
-            model_stats=sparsity_stats(pruned_models[COMBINED_AMOUNT]),
-            extra={"prune_amount": COMBINED_AMOUNT, "quantized": True})
+    add_row(
+        f"pruned {COMBINED_AMOUNT:.0%} + INT8 dynamic",
+        comb_path,
+        model_stats=sparsity_stats(pruned_models[COMBINED_AMOUNT]),
+        extra={"prune_amount": COMBINED_AMOUNT, "quantized": True},
+    )
 
     scomb_src = args.work_dir / f"tiny_structured_{int(COMBINED_AMOUNT * 100)}.onnx"
     scomb_path = args.work_dir / "tiny_structured_40_int8.onnx"
     quantize_int8(scomb_src, scomb_path)
-    add_row(f"structured {COMBINED_AMOUNT:.0%} + INT8 dynamic", scomb_path,
-            model_stats=sparsity_stats(structured_models[COMBINED_AMOUNT]),
-            extra={"prune_amount": COMBINED_AMOUNT, "quantized": True, "structured": True})
+    add_row(
+        f"structured {COMBINED_AMOUNT:.0%} + INT8 dynamic",
+        scomb_path,
+        model_stats=sparsity_stats(structured_models[COMBINED_AMOUNT]),
+        extra={"prune_amount": COMBINED_AMOUNT, "quantized": True, "structured": True},
+    )
 
     # ------------------------------------------------------------- measure all rows
     def make_exec(path: Path) -> OnnxRuntimeCPUExecutor:
-        return OnnxRuntimeCPUExecutor(path, num_threads=args.intra_op_threads,
-                                      graph_optimization=args.graph_opt)
+        return OnnxRuntimeCPUExecutor(
+            path, num_threads=args.intra_op_threads, graph_optimization=args.graph_opt
+        )
 
     ex_base = make_exec(base_path)
     assert "CPUExecutionProvider" in ex_base.describe()["providers"]
@@ -312,8 +359,7 @@ def main(argv: list[str] | None = None) -> int:
     baseline_samples: list[float] | None = None
     for row in rows:
         ex = ex_base if row["_path"] == base_path else make_exec(row["_path"])
-        print(f"[cpu-prune] timing '{row['config']}': "
-              f"warmup={args.n_warmup} runs={args.n_runs}")
+        print(f"[cpu-prune] timing '{row['config']}': warmup={args.n_warmup} runs={args.n_runs}")
         samples = _time_fn(ex.make_callable(x_lat), n_runs=args.n_runs, n_warmup=args.n_warmup)
         row["latency"] = _summary(samples)
         row["latency_ci"] = _ci_block(samples, n_boot=args.n_boot, alpha=args.alpha, rng=rng)
@@ -322,15 +368,18 @@ def main(argv: list[str] | None = None) -> int:
             row["latency_ratio_vs_fp32"] = {"point": 1.0, "lo": 1.0, "hi": 1.0}
         else:
             # ratio of median latencies: row / baseline (>1 means slower than fp32)
-            r = _speedup_ci(samples, baseline_samples,
-                            n_boot=args.n_boot, alpha=args.alpha, rng=rng)
+            r = _speedup_ci(
+                samples, baseline_samples, n_boot=args.n_boot, alpha=args.alpha, rng=rng
+            )
             row["latency_ratio_vs_fp32"] = r
         row["fidelity"] = fidelity_vs_baseline(ex_base, ex, x_fid)
         row["raw_samples_ms"] = [round(s, 6) for s in samples]
         del row["_path"]
-        print(f"[cpu-prune]   p50={row['latency']['p50_ms']}ms  "
-              f"ratio_vs_fp32={row['latency_ratio_vs_fp32']['point']}x  "
-              f"cos(logits)={row['fidelity']['cosine_logits']}")
+        print(
+            f"[cpu-prune]   p50={row['latency']['p50_ms']}ms  "
+            f"ratio_vs_fp32={row['latency_ratio_vs_fp32']['point']}x  "
+            f"cos(logits)={row['fidelity']['cosine_logits']}"
+        )
 
     # ------------------------------------------------------------- write outputs
     import onnx as onnx_pkg
@@ -340,21 +389,21 @@ def main(argv: list[str] | None = None) -> int:
         "experiment": "phase4_cpu_pruning",
         "lane": "CPU (ONNX Runtime, CPUExecutionProvider) — pruning axis of the Pareto, no GPU",
         "pruning": "masks: torch.nn.utils.prune.l1_unstructured per Conv2d/Linear leaf module, "
-                   "baked via per-module prune.remove (mask wrappers bypassed due to documented "
-                   "torch>=2.12 drift; same L1 magnitude criterion). structured: "
-                   "edgevision.pruning.channel_prune_conv_chain — true L1 channel removal "
-                   "(rebuilt Conv2d/Linear modules, fewer params/FLOPs)",
+        "baked via per-module prune.remove (mask wrappers bypassed due to documented "
+        "torch>=2.12 drift; same L1 magnitude criterion). structured: "
+        "edgevision.pruning.channel_prune_conv_chain — true L1 channel removal "
+        "(rebuilt Conv2d/Linear modules, fewer params/FLOPs)",
         "generated_utc": datetime.now(UTC).isoformat(),
         "model": {
             "source": "edgevision.models.tiny_model.make_tiny_model (RT-DETR-shaped CI stand-in, "
-                      "randomly initialized)",
+            "randomly initialized)",
             "export_path": "torch legacy TorchScript exporter (dynamo=False, opset 17) for all rows",
             "num_classes": args.num_classes,
             "num_queries": args.num_queries,
             "input_shape": [1, 3, args.height, args.width],
             "accuracy_note": "Randomly initialized model — 'fidelity' rows are output "
-                             "similarity vs the unpruned model, NOT task accuracy. No "
-                             "trained checkpoint exists in checkpoints/.",
+            "similarity vs the unpruned model, NOT task accuracy. No "
+            "trained checkpoint exists in checkpoints/.",
         },
         "protocol": {
             "provider": "CPUExecutionProvider",
@@ -391,14 +440,19 @@ def main(argv: list[str] | None = None) -> int:
 
 # --------------------------------------------------------------------------- markdown
 
+
 def render_md(r: dict) -> str:
     rows = r["rows"]
     conf = f"{int((1 - r['protocol']['alpha']) * 100)}%"
     base = rows[0]
 
     def fmt_row(row: dict) -> str:
-        lat, ci, ratio, fid = (row["latency"], row["latency_ci"],
-                               row["latency_ratio_vs_fp32"], row["fidelity"])
+        lat, ci, ratio, fid = (
+            row["latency"],
+            row["latency_ci"],
+            row["latency_ratio_vs_fp32"],
+            row["fidelity"],
+        )
         p = row["params"]
         s = row["size"]
         return (
@@ -416,10 +470,16 @@ def render_md(r: dict) -> str:
     def get(config: str) -> dict:
         return next(row for row in rows if row["config"] == config)
 
-    mask_rows = [row for row in rows
-                 if row["prune_amount"] > 0 and not row["quantized"] and not row.get("structured")]
-    struct_rows = [row for row in rows
-                   if row["prune_amount"] > 0 and not row["quantized"] and row.get("structured")]
+    mask_rows = [
+        row
+        for row in rows
+        if row["prune_amount"] > 0 and not row["quantized"] and not row.get("structured")
+    ]
+    struct_rows = [
+        row
+        for row in rows
+        if row["prune_amount"] > 0 and not row["quantized"] and row.get("structured")
+    ]
     prune_ratios = [row["latency_ratio_vs_fp32"]["point"] for row in mask_rows]
     ratio_lo, ratio_hi = min(prune_ratios), max(prune_ratios)
     s80 = struct_rows[-1]
@@ -428,7 +488,9 @@ def render_md(r: dict) -> str:
     int8_row = get("INT8 dynamic (unpruned)")
     mask_int8 = get("pruned 40% + INT8 dynamic")
     struct_int8 = get("structured 40% + INT8 dynamic")
-    struct_int8_pct = round(100 * (1 - struct_int8["size"]["onnx_bytes"] / base["size"]["onnx_bytes"]), 1)
+    struct_int8_pct = round(
+        100 * (1 - struct_int8["size"]["onnx_bytes"] / base["size"]["onnx_bytes"]), 1
+    )
 
     return f"""# Phase 4 — CPU pruning lane (measured, no GPU)
 
@@ -441,26 +503,26 @@ def render_md(r: dict) -> str:
 > the counterpoint:** actually removing channels
 > (`edgevision.pruning.channel_prune_conv_chain`) cuts raw ONNX size by
 > **{s80_size_pct}% at 80%** and moves dense latency
-> ({s80['latency_ratio_vs_fp32']['point']}x vs FP32) — at a steep fidelity
+> ({s80["latency_ratio_vs_fp32"]["point"]}x vs FP32) — at a steep fidelity
 > cost on this random-init model.
 > GPU/TensorRT latency and watts/frame stay **pending** ([`NEXT_STEPS.md`](../../NEXT_STEPS.md)).
 
 ## What was measured
 
-- **Model:** `{r['model']['source']}` — input `{r['model']['input_shape']}`.
+- **Model:** `{r["model"]["source"]}` — input `{r["model"]["input_shape"]}`.
   **Randomly initialized** (no trained checkpoint exists), so the accuracy
   column is an **output-fidelity proxy** — mean cosine similarity of
   `logits` / `pred_boxes` vs the unpruned FP32 model on
-  {r['protocol']['n_fidelity_inputs']} fixed random inputs — **NOT task accuracy**.
-- **Pruning:** {r['pruning']}.
-- **Inference:** `{r['protocol']['provider']}`, intra-op threads =
-  {r['protocol']['intra_op_threads']}, graph optimization =
-  `{r['protocol']['graph_optimization']}`, {r['protocol']['n_warmup']} warmup +
+  {r["protocol"]["n_fidelity_inputs"]} fixed random inputs — **NOT task accuracy**.
+- **Pruning:** {r["pruning"]}.
+- **Inference:** `{r["protocol"]["provider"]}`, intra-op threads =
+  {r["protocol"]["intra_op_threads"]}, graph optimization =
+  `{r["protocol"]["graph_optimization"]}`, {r["protocol"]["n_warmup"]} warmup +
   **{n} timed** single-image passes per row.
-- **Export:** {r['model']['export_path']} — identical for every row, so sizes
+- **Export:** {r["model"]["export_path"]} — identical for every row, so sizes
   and latencies are apples-to-apples.
 
-## Sweep (bracketed = bootstrap {conf} CIs, {r['protocol']['n_boot']:,} replicates)
+## Sweep (bracketed = bootstrap {conf} CIs, {r["protocol"]["n_boot"]:,} replicates)
 
 | Config | Global sparsity | Nonzero params | ONNX KiB | gzip-9 KiB | p50 ms [{conf} CI] | p95 ms [{conf} CI] | latency vs FP32 [{conf} CI] | fidelity cos (logits / boxes) |
 |---|---|---|---|---|---|---|---|---|
@@ -470,7 +532,7 @@ def render_md(r: dict) -> str:
 
 1. **Mask pruning alone buys nothing on the dense CPU runtime — the negative
    result is the headline.** Raw ONNX size is flat
-   ({base['size']['onnx_kib']} KiB at every sparsity level) because zeroed
+   ({base["size"]["onnx_kib"]} KiB at every sparsity level) because zeroed
    weights are still stored dense. Latency ratios vs FP32 sit at
    {ratio_lo}–{ratio_hi}x with **no monotone trend in sparsity** — the pruned
    graphs are structurally identical to the baseline, so the few-percent
@@ -479,41 +541,41 @@ def render_md(r: dict) -> str:
 2. **Channel removal is the lever that works — and the table shows its cost.**
    `channel_prune_conv_chain` (true structured surgery on the conv chain)
    shrinks raw ONNX size monotonically, down to
-   {s80['size']['onnx_kib']} KiB (−{s80_size_pct}%) at 80% removal with a
-   {s80['latency_ratio_vs_fp32']['point']}x latency ratio vs FP32 — the size
+   {s80["size"]["onnx_kib"]} KiB (−{s80_size_pct}%) at 80% removal with a
+   {s80["latency_ratio_vs_fp32"]["point"]}x latency ratio vs FP32 — the size
    axis masks cannot move. The price is fidelity: cosine(logits) falls to
-   {s80['fidelity']['cosine_logits']} at 80% (vs {mask80['fidelity']['cosine_logits']}
+   {s80["fidelity"]["cosine_logits"]} at 80% (vs {mask80["fidelity"]["cosine_logits"]}
    for the 80% mask), because removing a channel discards its whole output.
    On a trained model this is exactly the retrain-after-prune trade the
    literature describes; measuring the *accuracy* consequence needs the GPU
    distillation run (RQ-E2, pending).
 3. **The one real size signal from masks is compressibility:** gzip-9 size
-   falls monotonically with sparsity ({base['size']['gzip9_kib']} →
-   {mask80['size']['gzip9_kib']} KiB at 80%), relevant only if models ship
+   falls monotonically with sparsity ({base["size"]["gzip9_kib"]} →
+   {mask80["size"]["gzip9_kib"]} KiB at 80%), relevant only if models ship
    compressed.
 4. **Fidelity degrades with sparsity** (cosine columns) — on a *trained* model
    this would be the mAP axis of the Pareto; measuring that needs the GPU
    distillation run (RQ-E2, pending).
-5. **INT8 stacking:** mask-pruned-40%+INT8 keeps the ~{100 - round(mask_int8['size']['onnx_bytes'] / base['size']['onnx_bytes'] * 100)}%
+5. **INT8 stacking:** mask-pruned-40%+INT8 keeps the ~{100 - round(mask_int8["size"]["onnx_bytes"] / base["size"]["onnx_bytes"] * 100)}%
    dynamic-INT8 size reduction but mask sparsity adds nothing further;
    **structured-40%+INT8 compounds** to −{struct_int8_pct}% of the FP32
-   baseline ({struct_int8['size']['onnx_kib']} KiB) because channel removal
+   baseline ({struct_int8["size"]["onnx_kib"]} KiB) because channel removal
    and INT8 shrink different things (fewer weights × 1 byte each). The INT8
    latency *penalty* on this small CPU graph (phase 3's honest negative
-   result) persists in all INT8 rows ({int8_row['latency_ratio_vs_fp32']['point']}x unpruned).
+   result) persists in all INT8 rows ({int8_row["latency_ratio_vs_fp32"]["point"]}x unpruned).
 
 ## Environment
 
-- Python {r['environment']['python']} · {r['environment']['platform']}
-- processor: `{r['environment']['processor']}`
-- torch {r['environment']['torch']} · onnxruntime {r['environment']['onnxruntime']} ·
-  onnx {r['environment']['onnx']} · numpy {r['environment']['numpy']}
-- generated (UTC): {r['generated_utc']}
+- Python {r["environment"]["python"]} · {r["environment"]["platform"]}
+- processor: `{r["environment"]["processor"]}`
+- torch {r["environment"]["torch"]} · onnxruntime {r["environment"]["onnxruntime"]} ·
+  onnx {r["environment"]["onnx"]} · numpy {r["environment"]["numpy"]}
+- generated (UTC): {r["generated_utc"]}
 
 ## Reproduce
 
 ```bash
-python scripts/bench_cpu_pruning.py --n-runs {n} --n-warmup {r['protocol']['n_warmup']}
+python scripts/bench_cpu_pruning.py --n-runs {n} --n-warmup {r["protocol"]["n_warmup"]}
 ```
 
 ## What this is NOT

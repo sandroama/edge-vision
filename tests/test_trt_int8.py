@@ -76,9 +76,7 @@ def test_build_int8_engine_smoke(tmp_path: Path):
     export_to_onnx(make_tiny_model(), make_tiny_input(), onnx_path)
 
     ds = CocoDataset.synthetic(n_images=4, boxes_per_image=1)
-    provider = build_calibration_provider(
-        ds, n=4, target_size=(640, 640), batch_size=1
-    )
+    provider = build_calibration_provider(ds, n=4, target_size=(640, 640), batch_size=1)
 
     result = build_int8_engine(onnx_path, engine_path, provider, workspace_mb=256)
     assert engine_path.exists()

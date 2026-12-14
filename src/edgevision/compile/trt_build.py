@@ -24,12 +24,12 @@ from typing import Any
 class TrtBuildConfig:
     """Knobs for one engine build."""
 
-    precision: str = "fp16"             # "fp32" | "fp16" | "int8"
+    precision: str = "fp16"  # "fp32" | "fp16" | "int8"
     workspace_mb: int = 4096
     min_batch: int = 1
     opt_batch: int = 1
     max_batch: int = 1
-    int8_calibrator: Any = None         # IInt8EntropyCalibrator2 instance (Phase 3)
+    int8_calibrator: Any = None  # IInt8EntropyCalibrator2 instance (Phase 3)
     strict_types: bool = False
     verbose: bool = False
 
@@ -106,9 +106,7 @@ def build_engine(
 
     with onnx_path.open("rb") as f:
         if not parser.parse(f.read()):
-            errors = "\n".join(
-                str(parser.get_error(i)) for i in range(parser.num_errors)
-            )
+            errors = "\n".join(str(parser.get_error(i)) for i in range(parser.num_errors))
             raise RuntimeError(f"ONNX parse failed:\n{errors}")
 
     builder_config = builder.create_builder_config()
@@ -133,9 +131,7 @@ def build_engine(
         builder_config.set_flag(trt.BuilderFlag.INT8)
         builder_config.int8_calibrator = config.int8_calibrator
     elif config.precision != "fp32":
-        raise ValueError(
-            f"Unknown precision: {config.precision!r} (use fp32, fp16, or int8)"
-        )
+        raise ValueError(f"Unknown precision: {config.precision!r} (use fp32, fp16, or int8)")
 
     if config.strict_types:
         builder_config.set_flag(trt.BuilderFlag.OBEY_PRECISION_CONSTRAINTS)

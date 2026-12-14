@@ -62,9 +62,7 @@ def build_dataset(args: argparse.Namespace) -> CocoDataset:
             seed=args.seed,
         )
     if not args.coco_annotations or not args.coco_images:
-        raise SystemExit(
-            "--backend rtdetr requires both --coco-annotations and --coco-images"
-        )
+        raise SystemExit("--backend rtdetr requires both --coco-annotations and --coco-images")
     return CocoDataset.from_json(
         annotations_json=args.coco_annotations,
         images_dir=args.coco_images,

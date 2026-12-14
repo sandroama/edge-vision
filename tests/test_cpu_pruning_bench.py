@@ -26,6 +26,7 @@ torch = pytest.importorskip("torch")
 
 # --------------------------------------------------------------------------- helper unit check
 
+
 def test_prune_l1_baked_zeros_requested_fraction():
     from edgevision.models.tiny_model import make_tiny_model
     from scripts.bench_cpu_pruning import prune_l1_baked, sparsity_stats
@@ -67,8 +68,9 @@ def test_channel_prune_conv_chain_actually_shrinks():
 
 
 def test_channel_prune_conv_chain_fails_closed_on_non_chain():
-    from edgevision.pruning import channel_prune_conv_chain
     from torch import nn
+
+    from edgevision.pruning import channel_prune_conv_chain
 
     class NotAChain(nn.Module):
         def __init__(self):
@@ -85,6 +87,7 @@ def test_channel_prune_conv_chain_fails_closed_on_non_chain():
 
 # --------------------------------------------------------------------------- results drift guard
 
+
 @pytest.fixture(scope="module")
 def result() -> dict:
     if not RESULTS.exists():
@@ -93,13 +96,19 @@ def result() -> dict:
 
 
 def _mask_rows(result):
-    return [r for r in result["rows"]
-            if r["prune_amount"] > 0 and not r["quantized"] and not r.get("structured")]
+    return [
+        r
+        for r in result["rows"]
+        if r["prune_amount"] > 0 and not r["quantized"] and not r.get("structured")
+    ]
 
 
 def _structured_rows(result):
-    return [r for r in result["rows"]
-            if r["prune_amount"] > 0 and not r["quantized"] and r.get("structured")]
+    return [
+        r
+        for r in result["rows"]
+        if r["prune_amount"] > 0 and not r["quantized"] and r.get("structured")
+    ]
 
 
 def test_rows_present_and_protocol_sane(result):

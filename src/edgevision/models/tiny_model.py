@@ -56,9 +56,7 @@ def make_tiny_model(num_classes: int = 4, num_queries: int = 8):
         def forward(self, x: torch.Tensor) -> dict[str, torch.Tensor]:
             features = self.backbone(x)
             logits = self.cls_head(features).reshape(-1, self.num_queries, self.num_classes)
-            boxes = torch.sigmoid(
-                self.box_head(features).reshape(-1, self.num_queries, 4)
-            )
+            boxes = torch.sigmoid(self.box_head(features).reshape(-1, self.num_queries, 4))
             return {"logits": logits, "pred_boxes": boxes}
 
     return TinyDetector(num_classes=num_classes, num_queries=num_queries)

@@ -68,6 +68,7 @@ DEFAULT_OUT_DIR = REPO_ROOT / "docs" / "results"
 
 # --------------------------------------------------------------------------- latency
 
+
 def _percentile(samples: list[float], q: float) -> float:
     return float(np.percentile(samples, q)) if samples else 0.0
 
@@ -102,6 +103,7 @@ def _summary(samples_ms: list[float]) -> dict:
 
 # --------------------------------------------------------------------------- bootstrap CIs
 
+
 def _bootstrap_ci(
     samples: list[float],
     stat_fn: Callable[[np.ndarray], float],
@@ -122,15 +124,16 @@ def _bootstrap_ci(
     return lo, hi
 
 
-def _ci_block(
-    samples: list[float], *, n_boot: int, alpha: float, rng: np.random.Generator
-) -> dict:
+def _ci_block(samples: list[float], *, n_boot: int, alpha: float, rng: np.random.Generator) -> dict:
     """Bootstrap CIs for the latency percentiles + mean of one sample set."""
     out = {}
     for label, q in (("p50_ms", 50.0), ("p95_ms", 95.0), ("p99_ms", 99.0)):
         lo, hi = _bootstrap_ci(
-            samples, lambda a, q=q: float(np.percentile(a, q)),
-            n_boot=n_boot, alpha=alpha, rng=rng,
+            samples,
+            lambda a, q=q: float(np.percentile(a, q)),
+            n_boot=n_boot,
+            alpha=alpha,
+            rng=rng,
         )
         out[label] = {"lo": round(lo, 4), "hi": round(hi, 4)}
     lo, hi = _bootstrap_ci(
@@ -164,24 +167,35 @@ def _speedup_ci(
 
 # --------------------------------------------------------------------------- main
 
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="Measure the CPU lane of the Pareto: ONNX dynamic-INT8 model-size "
-                    "reduction + CPU p50/p95/p99 latency (with bootstrap CIs). No GPU. "
-                    "See the module docstring for full detail.",
+        "reduction + CPU p50/p95/p99 latency (with bootstrap CIs). No GPU. "
+        "See the module docstring for full detail.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    ap.add_argument("--n-runs", type=int, default=200, help="timed forward passes per model (>=100)")
+    ap.add_argument(
+        "--n-runs", type=int, default=200, help="timed forward passes per model (>=100)"
+    )
     ap.add_argument("--n-warmup", type=int, default=30, help="warmup forward passes (not timed)")
     ap.add_argument("--n-boot", type=int, default=10000, help="bootstrap replicates for CIs")
     ap.add_argument("--alpha", type=float, default=0.05, help="1-alpha CI (0.05 -> 95%% level)")
     ap.add_argument("--seed", type=int, default=1234)
-    ap.add_argument("--num-classes", type=int, default=80, help="tiny-model class count (COCO-like)")
-    ap.add_argument("--num-queries", type=int, default=300, help="tiny-model query count (RT-DETR-like)")
+    ap.add_argument(
+        "--num-classes", type=int, default=80, help="tiny-model class count (COCO-like)"
+    )
+    ap.add_argument(
+        "--num-queries", type=int, default=300, help="tiny-model query count (RT-DETR-like)"
+    )
     ap.add_argument("--height", type=int, default=640)
     ap.add_argument("--width", type=int, default=640)
-    ap.add_argument("--intra-op-threads", type=int, default=1,
-                    help="ORT intra-op threads; 1 = single-thread, comparable across machines")
+    ap.add_argument(
+        "--intra-op-threads",
+        type=int,
+        default=1,
+        help="ORT intra-op threads; 1 = single-thread, comparable across machines",
+    )
     ap.add_argument("--graph-opt", default="all", choices=["off", "basic", "extended", "all"])
     ap.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     ap.add_argument("--work-dir", type=Path, default=REPO_ROOT / "checkpoints" / "cpu_int8")
@@ -200,19 +214,23 @@ def main() -> int:
 
     args.work_dir.mkdir(parents=True, exist_ok=True)
     raw_path = args.work_dir / "tiny_detector_raw.onnx"
-    fp32_path = args.work_dir / "tiny_detector_fp32.onnx"          # pre-processed FP32 (quant baseline)
+    fp32_path = args.work_dir / "tiny_detector_fp32.onnx"  # pre-processed FP32 (quant baseline)
     int8_path = args.work_dir / "tiny_detector_int8_dynamic.onnx"
 
     # 1. Export the project's RT-DETR-shaped model to FP32 ONNX via the
     #    project's own exporter (edgevision.compile.onnx_export.export_to_onnx).
-    print(f"[cpu-int8] building tiny detector "
-          f"(num_classes={args.num_classes}, num_queries={args.num_queries})")
+    print(
+        f"[cpu-int8] building tiny detector "
+        f"(num_classes={args.num_classes}, num_queries={args.num_queries})"
+    )
     model = make_tiny_model(num_classes=args.num_classes, num_queries=args.num_queries)
     dummy = make_tiny_input(batch=1, height=args.height, width=args.width)
     export_to_onnx(model, dummy, raw_path)
     raw_info = verify_onnx(raw_path)
-    print(f"[cpu-int8] exported FP32 ONNX (project exporter) -> {raw_path}  "
-          f"(opset={raw_info.opset}, initializers={raw_info.n_initializers})")
+    print(
+        f"[cpu-int8] exported FP32 ONNX (project exporter) -> {raw_path}  "
+        f"(opset={raw_info.opset}, initializers={raw_info.n_initializers})"
+    )
 
     # 2. ORT-recommended pre-process (shape inference + constant folding) so the
     #    quantizer sees a clean graph, then dynamic INT8 quant (CPU-only, no
@@ -229,20 +247,26 @@ def main() -> int:
             weight_type=QuantType.QInt8,
         )
 
-    print("[cpu-int8] pre-processing graph + onnxruntime.quantization.quantize_dynamic "
-          "(QInt8 weights)")
+    print(
+        "[cpu-int8] pre-processing graph + onnxruntime.quantization.quantize_dynamic "
+        "(QInt8 weights)"
+    )
     export_path_used = "project exporter (edgevision.compile.onnx_export.export_to_onnx)"
     try:
         _preprocess_and_quantize(raw_path)
     except Exception as exc:  # noqa: BLE001 — robust fallback, reported transparently
-        print(f"[cpu-int8] quant on default-exporter graph failed ({type(exc).__name__}); "
-              f"re-exporting via torch legacy TorchScript exporter (dynamo=False)")
+        print(
+            f"[cpu-int8] quant on default-exporter graph failed ({type(exc).__name__}); "
+            f"re-exporting via torch legacy TorchScript exporter (dynamo=False)"
+        )
         import torch
 
         model.eval()
         with torch.no_grad():
             torch.onnx.export(
-                model, dummy, str(raw_path),
+                model,
+                dummy,
+                str(raw_path),
                 opset_version=17,
                 input_names=["images"],
                 output_names=["logits", "pred_boxes"],
@@ -254,21 +278,25 @@ def main() -> int:
         export_path_used = "torch legacy TorchScript exporter (dynamo=False, opset 17)"
         _preprocess_and_quantize(raw_path)
 
-    info = verify_onnx(fp32_path)   # metadata of the pre-processed FP32 graph
-    verify_onnx(int8_path)          # ONNX checker passes on the quantized graph
+    info = verify_onnx(fp32_path)  # metadata of the pre-processed FP32 graph
+    verify_onnx(int8_path)  # ONNX checker passes on the quantized graph
     print(f"[cpu-int8] export path used for quantization: {export_path_used}")
 
     # 3. File sizes (pre-processed FP32 vs INT8 — apples-to-apples, same graph).
     fp32_bytes = fp32_path.stat().st_size
     int8_bytes = int8_path.stat().st_size
     size_reduction_pct = (1.0 - int8_bytes / fp32_bytes) * 100.0 if fp32_bytes else 0.0
-    print(f"[cpu-int8] size: fp32={fp32_bytes/1024:.1f} KiB  "
-          f"int8={int8_bytes/1024:.1f} KiB  reduction={size_reduction_pct:.1f}%")
+    print(
+        f"[cpu-int8] size: fp32={fp32_bytes / 1024:.1f} KiB  "
+        f"int8={int8_bytes / 1024:.1f} KiB  reduction={size_reduction_pct:.1f}%"
+    )
 
     # 4. Latency — explicit CPUExecutionProvider, single fixed image.
-    x = np.random.default_rng(args.seed).standard_normal(
-        (1, 3, args.height, args.width)
-    ).astype(np.float32)
+    x = (
+        np.random.default_rng(args.seed)
+        .standard_normal((1, 3, args.height, args.width))
+        .astype(np.float32)
+    )
 
     def make_exec(path: Path) -> OnnxRuntimeCPUExecutor:
         return OnnxRuntimeCPUExecutor(
@@ -295,8 +323,10 @@ def main() -> int:
     int8_ci = _ci_block(int8_samples, n_boot=args.n_boot, alpha=args.alpha, rng=rng)
     speedup = _speedup_ci(fp32_samples, int8_samples, n_boot=args.n_boot, alpha=args.alpha, rng=rng)
 
-    print(f"[cpu-int8] fp32 p50={fp32_summary['p50_ms']}ms  int8 p50={int8_summary['p50_ms']}ms  "
-          f"speedup={speedup['point']}x  (95% CI [{speedup['lo']}, {speedup['hi']}])")
+    print(
+        f"[cpu-int8] fp32 p50={fp32_summary['p50_ms']}ms  int8 p50={int8_summary['p50_ms']}ms  "
+        f"speedup={speedup['point']}x  (95% CI [{speedup['lo']}, {speedup['hi']}])"
+    )
 
     # ----------------------------------------------------------------- write outputs
     ort_version = __import__("onnxruntime").__version__
@@ -309,7 +339,7 @@ def main() -> int:
             "source": "edgevision.models.tiny_model.make_tiny_model (RT-DETR-shaped CI stand-in)",
             "export_path": export_path_used,
             "note": "Tiny detector used so the CPU lane runs with no 120MB HF download; "
-                    "shape (logits + pred_boxes), not a real-mAP detector.",
+            "shape (logits + pred_boxes), not a real-mAP detector.",
             "num_classes": args.num_classes,
             "num_queries": args.num_queries,
             "input_shape": [1, 3, args.height, args.width],
@@ -392,30 +422,30 @@ def _render_md(r: dict) -> str:
 
 ## What was measured
 
-- **Model:** `{r['model']['source']}` — an RT-DETR-shaped tiny detector
-  (input `{r['model']['input_shape']}`, opset {r['model']['opset']},
-  {r['model']['n_initializers']} initializers). Used so the CPU lane runs with
+- **Model:** `{r["model"]["source"]}` — an RT-DETR-shaped tiny detector
+  (input `{r["model"]["input_shape"]}`, opset {r["model"]["opset"]},
+  {r["model"]["n_initializers"]} initializers). Used so the CPU lane runs with
   **no 120 MB HF download**; it is a shape-faithful stand-in, *not* a real-mAP
   detector, so no accuracy number is claimed here.
-- **Quantization:** `{r['quantization']}` — a CPU-only operation (weights ->
+- **Quantization:** `{r["quantization"]}` — a CPU-only operation (weights ->
   int8, activation scales computed at runtime; no calibration set needed).
-- **Inference:** `{lat['provider']}` (explicit), intra-op threads =
-  {lat['intra_op_threads']}, graph optimization = `{lat['graph_optimization']}`,
-  {lat['n_warmup']} warmup + **{lat['n_runs']} timed** single-image forward
+- **Inference:** `{lat["provider"]}` (explicit), intra-op threads =
+  {lat["intra_op_threads"]}, graph optimization = `{lat["graph_optimization"]}`,
+  {lat["n_warmup"]} warmup + **{lat["n_runs"]} timed** single-image forward
   passes per model.
 
 ## Model size: FP32 -> INT8 (dynamic)
 
 | Model | Size |
 |---|---|
-| FP32 ONNX | {s['fp32_kib']} KiB ({s['fp32_bytes']:,} bytes) |
-| INT8 ONNX (dynamic) | {s['int8_kib']} KiB ({s['int8_bytes']:,} bytes) |
-| **Reduction** | **{s['size_reduction_pct']}%** |
+| FP32 ONNX | {s["fp32_kib"]} KiB ({s["fp32_bytes"]:,} bytes) |
+| INT8 ONNX (dynamic) | {s["int8_kib"]} KiB ({s["int8_bytes"]:,} bytes) |
+| **Reduction** | **{s["size_reduction_pct"]}%** |
 
 ## CPU latency (single image, {conf} bootstrap CIs in brackets)
 
-Bracketed ranges are percentile-bootstrap {conf} CIs ({ci['n_boot']:,} replicates)
-computed from the {lat['n_runs']} raw per-run samples this run generated (all
+Bracketed ranges are percentile-bootstrap {conf} CIs ({ci["n_boot"]:,} replicates)
+computed from the {lat["n_runs"]} raw per-run samples this run generated (all
 samples are checked into `phase3_cpu_int8.json`).
 
 | Model | p50 ms [{conf} CI] | p95 ms [{conf} CI] | p99 ms [{conf} CI] | mean +/- std ms | FPS (mean) |
@@ -423,11 +453,11 @@ samples are checked into `phase3_cpu_int8.json`).
 {row("FP32", fp32, fci)}
 {row("INT8 (dynamic)", int8, ici)}
 
-**Median-latency speed-up (FP32 / INT8): {spd['point']}x**
-({conf} CI [{spd['lo']}, {spd['hi']}]).
+**Median-latency speed-up (FP32 / INT8): {spd["point"]}x**
+({conf} CI [{spd["lo"]}, {spd["hi"]}]).
 
 > Reading the speed-up honestly: dynamic INT8 on a small CPU graph trades int8
-> weight storage (the real, portable {s['size_reduction_pct']}% size win) against
+> weight storage (the real, portable {s["size_reduction_pct"]}% size win) against
 > per-op quantize/dequantize overhead. On a graph this small the latency change
 > can be modest or even negative; the **size reduction is the robust CPU-lane
 > result**, and both numbers are reported exactly as measured. On larger,
@@ -436,11 +466,11 @@ samples are checked into `phase3_cpu_int8.json`).
 
 ## Environment
 
-- Python {env['python']} · {env['platform']}
-- processor: `{env['processor']}`
-- onnxruntime {env['onnxruntime']} · onnx {env['onnx']} · numpy {env['numpy']}
-- available providers: {env['available_providers']}
-- generated (UTC): {r['generated_utc']}
+- Python {env["python"]} · {env["platform"]}
+- processor: `{env["processor"]}`
+- onnxruntime {env["onnxruntime"]} · onnx {env["onnx"]} · numpy {env["numpy"]}
+- available providers: {env["available_providers"]}
+- generated (UTC): {r["generated_utc"]}
 
 ## Reproduce
 
@@ -448,7 +478,7 @@ samples are checked into `phase3_cpu_int8.json`).
 python -m venv .venv && source .venv/bin/activate
 pip install onnx onnxruntime "numpy<2" sympy torch   # CPU-only; no CUDA needed
 pip install -e . --no-deps
-python scripts/bench_cpu_int8.py --n-runs {lat['n_runs']} --n-warmup {lat['n_warmup']}
+python scripts/bench_cpu_int8.py --n-runs {lat["n_runs"]} --n-warmup {lat["n_warmup"]}
 ```
 
 ## What this is NOT
