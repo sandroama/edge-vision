@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
-title: "edge-vision: Real-Time Detection + Segmentation on Real Hardware"
+title: "edge-vision: Model Compression and Timing Harness"
 authors:
   - family-names: Amaglobeli
     given-names: Sandro
@@ -19,3 +19,8 @@ keywords:
   - rt-detr
   - mobilesam
   - coco
+abstract: >-
+  Exports a vision model to ONNX, applies dynamic INT8 quantization and pruning, and times
+  each variant on ONNX Runtime's CPU provider with bootstrap intervals. All numbers come
+  from a randomly initialized stand-in model with RT-DETR's shapes; the GPU lane (TensorRT,
+  NVML power) is written but has not run.
