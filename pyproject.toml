@@ -80,6 +80,7 @@ trt = [
 
 # Streamlit dashboard + Plotly
 ui = [
+    "pyarrow==22.0.0",  # Compatible with the NumPy 1.26 constraint
     "streamlit>=1.39.0",
     "plotly>=5.24.0",
 ]
