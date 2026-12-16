@@ -78,7 +78,9 @@ def main() -> None:
     best_fps_row = df.loc[df["fps"].idxmax()]
     col3.metric("Best FPS", f"{best_fps_row['fps']:.0f}", help=best_fps_row["label"])
     best_eff_row = df.loc[df["watts_per_frame"].idxmin()]
-    col4.metric("Best watts/frame", f"{best_eff_row['watts_per_frame']:.4f}", help=best_eff_row["label"])
+    col4.metric(
+        "Best watts/frame", f"{best_eff_row['watts_per_frame']:.4f}", help=best_eff_row["label"]
+    )
 
     st.divider()
 
@@ -114,8 +116,15 @@ def main() -> None:
     # Full table.
     st.subheader("All configurations")
     display_cols = [
-        "label", "mAP_50_95", "p95_ms", "watts_per_frame", "fps",
-        "size_mb", "precision", "backend", "on_frontier",
+        "label",
+        "mAP_50_95",
+        "p95_ms",
+        "watts_per_frame",
+        "fps",
+        "size_mb",
+        "precision",
+        "backend",
+        "on_frontier",
     ]
     existing_cols = [c for c in display_cols if c in df.columns]
     st.dataframe(

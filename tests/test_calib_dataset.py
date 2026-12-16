@@ -197,7 +197,13 @@ def test_filter_existing_paths_drops_missing(tmp_path):
 
     images = [
         Image(image_id=1, width=10, height=10, file_name="real.jpg", path=str(img_real)),
-        Image(image_id=2, width=10, height=10, file_name="missing.jpg", path=str(tmp_path / "nope.jpg")),
+        Image(
+            image_id=2,
+            width=10,
+            height=10,
+            file_name="missing.jpg",
+            path=str(tmp_path / "nope.jpg"),
+        ),
         Image(image_id=3, width=10, height=10, file_name="no_path.jpg", path=None),
     ]
     kept = filter_existing_paths(images)

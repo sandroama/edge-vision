@@ -23,8 +23,11 @@ from edgevision.profiling.nvml_power import _summarise_samples
 
 def test_power_sample_watts_property():
     s = PowerSample(
-        timestamp_s=0.0, power_mw=150_000, temp_c=60,
-        gpu_clock_mhz=2400, mem_clock_mhz=8000,
+        timestamp_s=0.0,
+        power_mw=150_000,
+        temp_c=60,
+        gpu_clock_mhz=2400,
+        mem_clock_mhz=8000,
     )
     assert s.power_w == pytest.approx(150.0)
 
@@ -34,8 +37,7 @@ def test_power_profile_as_dict_is_json_serialisable():
 
     s = PowerSample(0.0, 120_000, 55, 2400, 8000)
     profile = _summarise_samples(
-        [s, s, s],
-        device_index=0, device_name="TestGPU", sample_interval_ms=100.0
+        [s, s, s], device_index=0, device_name="TestGPU", sample_interval_ms=100.0
     )
     json.loads(json.dumps(profile.as_dict()))
 
@@ -49,9 +51,7 @@ def test_power_profile_as_row_is_single_line():
 
 
 def test_power_profile_empty_samples_returns_zeros():
-    profile = _summarise_samples(
-        [], device_index=0, device_name="Test", sample_interval_ms=100.0
-    )
+    profile = _summarise_samples([], device_index=0, device_name="Test", sample_interval_ms=100.0)
     assert profile.n_samples == 0
     assert profile.mean_power_w == 0.0
 

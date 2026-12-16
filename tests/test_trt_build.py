@@ -32,9 +32,7 @@ def test_default_config_is_fp16_batch1_4gb():
 
 
 def test_config_dataclass_accepts_overrides():
-    cfg = TrtBuildConfig(
-        precision="fp32", workspace_mb=2048, max_batch=8, verbose=True
-    )
+    cfg = TrtBuildConfig(precision="fp32", workspace_mb=2048, max_batch=8, verbose=True)
     assert cfg.precision == "fp32"
     assert cfg.workspace_mb == 2048
     assert cfg.max_batch == 8

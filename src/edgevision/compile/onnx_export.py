@@ -38,7 +38,7 @@ class OnnxModelInfo:
     producer: str
     input_names: tuple[str, ...]
     output_names: tuple[str, ...]
-    input_shapes: dict[str, tuple]   # ints or strings (for dynamic axes)
+    input_shapes: dict[str, tuple]  # ints or strings (for dynamic axes)
     output_shapes: dict[str, tuple]
     n_initializers: int
 

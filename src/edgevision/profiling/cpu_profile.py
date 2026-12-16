@@ -34,9 +34,9 @@ class CpuProfile:
     duration_s: float
     sample_interval_ms: float
     n_samples: int
-    mean_cpu_pct: float    # averaged across all logical cores, 0–100
+    mean_cpu_pct: float  # averaged across all logical cores, 0–100
     max_cpu_pct: float
-    mean_rss_mb: float     # resident set size (process memory)
+    mean_rss_mb: float  # resident set size (process memory)
     max_rss_mb: float
     # Estimated CPU watt draw. cpu_tdp_w must be set externally via the
     # CpuProfiler constructor. Default 65W is a rough 9950X TDP @ load.

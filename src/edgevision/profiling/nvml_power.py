@@ -38,8 +38,8 @@ class PowerSample:
     """One raw NVML measurement."""
 
     timestamp_s: float
-    power_mw: int        # milliwatts
-    temp_c: int          # degrees Celsius
+    power_mw: int  # milliwatts
+    temp_c: int  # degrees Celsius
     gpu_clock_mhz: int
     mem_clock_mhz: int
 
@@ -67,9 +67,9 @@ class PowerProfile:
     max_temp_c: float
 
     mean_gpu_clock_mhz: float
-    min_gpu_clock_mhz: float   # throttle detection: min << mean means throttling
+    min_gpu_clock_mhz: float  # throttle detection: min << mean means throttling
 
-    throttle_events: int       # samples where GPU clock < 90% of peak observed
+    throttle_events: int  # samples where GPU clock < 90% of peak observed
 
     @property
     def watts_per_frame(self) -> float | None:
@@ -117,9 +117,14 @@ def _summarise_samples(
             duration_s=0.0,
             sample_interval_ms=sample_interval_ms,
             n_samples=0,
-            mean_power_w=0.0, p50_power_w=0.0, p95_power_w=0.0, max_power_w=0.0,
-            mean_temp_c=0.0, max_temp_c=0.0,
-            mean_gpu_clock_mhz=0.0, min_gpu_clock_mhz=0.0,
+            mean_power_w=0.0,
+            p50_power_w=0.0,
+            p95_power_w=0.0,
+            max_power_w=0.0,
+            mean_temp_c=0.0,
+            max_temp_c=0.0,
+            mean_gpu_clock_mhz=0.0,
+            min_gpu_clock_mhz=0.0,
             throttle_events=0,
         )
 
@@ -210,15 +215,9 @@ class PowerMonitor:
             t = time.perf_counter()
             try:
                 power_mw = pynvml.nvmlDeviceGetPowerUsage(handle)
-                temp = pynvml.nvmlDeviceGetTemperature(
-                    handle, pynvml.NVML_TEMPERATURE_GPU
-                )
-                gpu_clk = pynvml.nvmlDeviceGetClockInfo(
-                    handle, pynvml.NVML_CLOCK_GRAPHICS
-                )
-                mem_clk = pynvml.nvmlDeviceGetClockInfo(
-                    handle, pynvml.NVML_CLOCK_MEM
-                )
+                temp = pynvml.nvmlDeviceGetTemperature(handle, pynvml.NVML_TEMPERATURE_GPU)
+                gpu_clk = pynvml.nvmlDeviceGetClockInfo(handle, pynvml.NVML_CLOCK_GRAPHICS)
+                mem_clk = pynvml.nvmlDeviceGetClockInfo(handle, pynvml.NVML_CLOCK_MEM)
                 self._samples.append(
                     PowerSample(
                         timestamp_s=t,

@@ -29,8 +29,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="'tiny' = TinyDetector CPU smoke; 'rtdetr' = real HF models (needs GPU).",
     )
     p.add_argument("--epochs", type=int, default=2)
-    p.add_argument("--batches", type=int, default=4,
-                   help="Synthetic batches per epoch (tiny backend only).")
+    p.add_argument(
+        "--batches", type=int, default=4, help="Synthetic batches per epoch (tiny backend only)."
+    )
     p.add_argument("--temperature", type=float, default=4.0)
     p.add_argument("--alpha", type=float, default=0.7)
     p.add_argument("--lr", type=float, default=1e-3)

@@ -279,9 +279,7 @@ def test_run_tiny_distillation_smoke_loss_decreases(tmp_path: Path):
     )
     result = run_tiny_distillation_smoke(cfg, n_batches=4, input_size=(32, 32))
     assert len(result.per_epoch) == 3
-    assert result.converged, (
-        f"Loss did not decrease: {[e.total for e in result.per_epoch]}"
-    )
+    assert result.converged, f"Loss did not decrease: {[e.total for e in result.per_epoch]}"
 
 
 @pytest.mark.slow

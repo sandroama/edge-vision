@@ -62,9 +62,7 @@ def test_export_emits_dynamic_batch_dim_by_default(tmp_path: Path):
     info = verify_onnx(out)
     # Input shape's first dim should be a string (dynamic name) rather than int.
     images_shape = info.input_shapes["images"]
-    assert isinstance(images_shape[0], str), (
-        f"Expected dynamic batch dim, got {images_shape}"
-    )
+    assert isinstance(images_shape[0], str), f"Expected dynamic batch dim, got {images_shape}"
 
 
 @pytest.mark.slow

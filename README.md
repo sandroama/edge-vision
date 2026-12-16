@@ -110,8 +110,8 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 # Verify the package
-make test       # pytest tests/  → scaffold green
-make smoke      # Phase 1+ → run RT-DETR on a 16-image COCO subset
+make test       # run the test suite
+make smoke      # score a mock detector on four synthetic COCO-format images
 
 # Compile + bench (Phase 2+)
 make export-onnx      # torch → ONNX

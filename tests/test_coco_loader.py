@@ -82,4 +82,6 @@ def test_max_images_truncates(tmp_path: Path):
     truncated = CocoDataset.from_json(json_path, images_dir, max_images=3)
     assert len(truncated.images) == 3
     # Annotations only retained for kept images.
-    assert all(a.image_id in {img.image_id for img in truncated.images} for a in truncated.annotations)
+    assert all(
+        a.image_id in {img.image_id for img in truncated.images} for a in truncated.annotations
+    )

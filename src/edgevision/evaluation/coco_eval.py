@@ -225,7 +225,9 @@ def evaluate_simple(
     use ``evaluate_pycocotools``.
     """
     predictions = list(predictions)
-    gts_by_image = {img.image_id: dataset.annotations_for_image(img.image_id) for img in dataset.images}
+    gts_by_image = {
+        img.image_id: dataset.annotations_for_image(img.image_id) for img in dataset.images
+    }
 
     n_pred = sum(len(p.detections) for p in predictions)
     n_gt = sum(len(v) for v in gts_by_image.values())
@@ -278,9 +280,7 @@ def evaluate_simple(
         cg = per_class_gt.get(cls, 0)
         cprec = ctp / cp if cp else 0.0
         crec = ctp / cg if cg else 0.0
-        per_class_f1[cls] = (
-            2 * cprec * crec / (cprec + crec) if (cprec + crec) else 0.0
-        )
+        per_class_f1[cls] = 2 * cprec * crec / (cprec + crec) if (cprec + crec) else 0.0
 
     return CocoMetrics(
         backend="simple",

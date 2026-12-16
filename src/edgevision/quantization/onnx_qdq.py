@@ -132,8 +132,7 @@ def quantize_static(
         )
     except ImportError as e:  # pragma: no cover
         raise ImportError(
-            "onnx_qdq requires onnxruntime[quantization]. "
-            "Install with: pip install -e '.[dev]'"
+            "onnx_qdq requires onnxruntime[quantization]. Install with: pip install -e '.[dev]'"
         ) from e
 
     config = config or QDQQuantizationConfig()

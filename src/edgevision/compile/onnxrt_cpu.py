@@ -29,9 +29,7 @@ class OnnxRuntimeOutputs:
 
     def get(self, name: str) -> np.ndarray:
         if name not in self.outputs:
-            raise KeyError(
-                f"Output {name!r} not produced. Available: {list(self.outputs.keys())}"
-            )
+            raise KeyError(f"Output {name!r} not produced. Available: {list(self.outputs.keys())}")
         return self.outputs[name]
 
 
@@ -69,8 +67,7 @@ class OnnxRuntimeCPUExecutor:
             import onnxruntime as ort
         except ImportError as e:  # pragma: no cover
             raise ImportError(
-                "OnnxRuntimeCPUExecutor requires onnxruntime. "
-                "Install with: pip install -e '.[dev]'"
+                "OnnxRuntimeCPUExecutor requires onnxruntime. Install with: pip install -e '.[dev]'"
             ) from e
 
         onnx_path = Path(onnx_path)

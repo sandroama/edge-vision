@@ -27,7 +27,7 @@ test: ## Run pytest
 test-fast: ## Skip slow tests
 	$(PY) -m pytest tests/ -v -m "not slow"
 
-smoke: ## End-to-end smoke (Phase 1+): RT-DETR baseline on 16 COCO images
+smoke: ## End-to-end smoke (Phase 1+): mock detector on four synthetic COCO-format images
 	$(PY) scripts/run_baseline_smoke.py
 
 export-onnx: ## Export PyTorch checkpoint -> ONNX (Phase 2+)

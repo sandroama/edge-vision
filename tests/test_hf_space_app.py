@@ -66,10 +66,7 @@ def test_requirements_cover_all_app_imports():
         elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
             imported.add(node.module.split(".")[0])
 
-    third_party = {
-        m for m in imported
-        if m not in sys.stdlib_module_names and m != "__future__"
-    }
+    third_party = {m for m in imported if m not in sys.stdlib_module_names and m != "__future__"}
     assert third_party == {"streamlit", "plotly", "pandas"}, (
         f"app.py imports changed ({sorted(third_party)}) — update "
         "hf_space/requirements.txt and this test together"
@@ -80,9 +77,7 @@ def test_requirements_cover_all_app_imports():
         for line in REQUIREMENTS.read_text().splitlines()
         if line.strip() and not line.strip().startswith("#")
     }
-    assert third_party <= req_names, (
-        f"requirements.txt missing: {sorted(third_party - req_names)}"
-    )
+    assert third_party <= req_names, f"requirements.txt missing: {sorted(third_party - req_names)}"
 
 
 def test_results_dir_resolves_to_repo_layout():

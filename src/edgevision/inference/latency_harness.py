@@ -48,8 +48,8 @@ class LatencyResult:
     min_ms: float
     max_ms: float
     fps: float
-    backend: str          # "cpu" | "cuda"
-    device: str           # "cpu" | "cuda:0" | etc.
+    backend: str  # "cpu" | "cuda"
+    device: str  # "cpu" | "cuda:0" | etc.
 
     def as_dict(self) -> dict[str, float | int | str]:
         return {
@@ -83,7 +83,9 @@ def _percentile(samples: list[float], q: float) -> float:
     return float(np.percentile(samples, q))
 
 
-def _summarize(samples_ms: list[float], *, n_warmup: int, backend: str, device: str) -> LatencyResult:
+def _summarize(
+    samples_ms: list[float], *, n_warmup: int, backend: str, device: str
+) -> LatencyResult:
     if not samples_ms:
         return LatencyResult(
             n=0,
@@ -223,13 +225,9 @@ def measure_latency(
         device: optional human-readable device label for the report.
     """
     if backend == "cpu":
-        return measure_latency_cpu(
-            fn, n_runs=n_runs, n_warmup=n_warmup, device=device or "cpu"
-        )
+        return measure_latency_cpu(fn, n_runs=n_runs, n_warmup=n_warmup, device=device or "cpu")
     if backend == "cuda":
-        return measure_latency_cuda(
-            fn, n_runs=n_runs, n_warmup=n_warmup, device=device or "cuda:0"
-        )
+        return measure_latency_cuda(fn, n_runs=n_runs, n_warmup=n_warmup, device=device or "cuda:0")
     if backend == "auto":
         # Try CUDA, fall back to CPU silently.
         try:
@@ -244,7 +242,5 @@ def measure_latency(
                 )
         except ImportError:
             pass
-        return measure_latency_cpu(
-            fn, n_runs=n_runs, n_warmup=n_warmup, device=device or "cpu"
-        )
+        return measure_latency_cpu(fn, n_runs=n_runs, n_warmup=n_warmup, device=device or "cpu")
     raise ValueError(f"Unknown backend: {backend!r} (use 'auto', 'cpu', or 'cuda')")
